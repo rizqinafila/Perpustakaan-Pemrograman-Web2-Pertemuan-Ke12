@@ -11,6 +11,9 @@
         
         {{-- Bootstrap Icons --}}
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+        {{-- SweetAlert2 CSS --}}
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.0/dist/sweetalert2.min.css">
         
         {{-- Custom CSS --}}
         <style>
@@ -38,6 +41,7 @@
         
         @stack('styles')
     </head>
+
     <body>
         {{-- Navbar --}}
         @include('layouts.navbar')
@@ -45,6 +49,7 @@
         {{-- Main Content --}}
         <main class="py-4">
             <div class="container">
+
                 {{-- Alert Messages --}}
                 @if (session('success'))
                     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -69,6 +74,14 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                 @endif
+
+                @if (session('warning'))
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        {{ session('warning') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                @endif
                 
                 {{-- Page Content --}}
                 @yield('content')
@@ -80,6 +93,37 @@
         
         {{-- Bootstrap JS --}}
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+        {{-- SweetAlert2 JS --}}
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.0/dist/sweetalert2.all.min.js"></script>
+
+        {{-- Auto-hide Flash Messages --}}
+        @if (session('success') || session('error') || session('info') || session('warning'))
+            <script>
+                setTimeout(function() {
+                    let alerts = document.querySelectorAll('.alert');
+
+                    alerts.forEach(function(alert) {
+                        let bsAlert = new bootstrap.Alert(alert);
+                        bsAlert.close();
+                    });
+                }, 5000);
+            </script>
+        @endif
+
+        {{-- Loading State untuk Form Submit --}}
+        <script>
+            document.querySelectorAll('form').forEach(form => {
+                form.addEventListener('submit', function() {
+                    const submitBtn = this.querySelector('button[type="submit"]');
+
+                    if (submitBtn && !this.classList.contains('delete-form')) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+                    }
+                });
+            });
+        </script>
         
         @stack('scripts')
     </body>

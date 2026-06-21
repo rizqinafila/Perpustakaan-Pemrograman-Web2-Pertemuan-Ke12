@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Buku;
+use App\Http\Requests\StoreBukuRequest;
+use App\Http\Requests\UpdateBukuRequest;
 
 class BukuController extends Controller
 {
@@ -28,9 +30,19 @@ class BukuController extends Controller
         return view('buku.create');
     }
 
-    public function store(Request $request)
+    public function store(StoreBukuRequest $request)
     {
-        //
+        try {
+            Buku::create($request->validated());
+
+            return redirect()->route('buku.index')
+                             ->with('success', 'Buku berhasil ditambahkan!');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                             ->withInput()
+                             ->with('error', 'Gagal menambahkan buku: ' . $e->getMessage());
+        }
     }
 
     public function show(string $id)
@@ -47,14 +59,101 @@ class BukuController extends Controller
         return view('buku.edit', compact('buku'));
     }
 
-    public function update(Request $request, string $id)
+    public function update(UpdateBukuRequest $request, string $id)
     {
-        //
+        try {
+            $buku = Buku::findOrFail($id);
+
+            $buku->update($request->validated());
+
+            return redirect()->route('buku.show', $buku->id)
+                             ->with('success', 'Buku berhasil diupdate!');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                             ->withInput()
+                             ->with('error', 'Gagal mengupdate buku: ' . $e->getMessage());
+        }
     }
 
     public function destroy(string $id)
     {
-        //
+        try {
+            $buku = Buku::findOrFail($id);
+            $judulBuku = $buku->judul;
+
+            $buku->delete();
+
+            return redirect()->route('buku.index')
+                             ->with('success', "Buku '{$judulBuku}' berhasil dihapus!");
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                             ->with('error', 'Gagal menghapus buku: ' . $e->getMessage());
+        }
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $ids = $request->buku_ids;
+
+        if (!$ids || count($ids) === 0) {
+            return redirect()->route('buku.index')
+                             ->with('warning', 'Pilih minimal satu buku untuk dihapus.');
+        }
+
+        Buku::whereIn('id', $ids)->delete();
+
+        return redirect()->route('buku.index')
+                         ->with('success', count($ids) . ' buku berhasil dihapus!');
+    }
+
+    public function export()
+    {
+        $bukus = Buku::all();
+
+        $filename = 'buku_' . date('Y-m-d_His') . '.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ];
+
+        $callback = function () use ($bukus) {
+            $file = fopen('php://output', 'w');
+
+            // Header CSV
+            fputcsv($file, [
+                'Kode Buku',
+                'Judul',
+                'Kategori',
+                'Pengarang',
+                'Penerbit',
+                'Tahun',
+                'ISBN',
+                'Harga',
+                'Stok',
+            ]);
+
+            // Data Buku
+            foreach ($bukus as $buku) {
+                fputcsv($file, [
+                    $buku->kode_buku,
+                    $buku->judul,
+                    $buku->kategori,
+                    $buku->pengarang,
+                    $buku->penerbit,
+                    $buku->tahun_terbit,
+                    $buku->isbn,
+                    $buku->harga,
+                    $buku->stok,
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function filterKategori($kategori)
@@ -81,13 +180,11 @@ class BukuController extends Controller
     {
         $query = Buku::query();
 
-        // Mengambil nilai dari form
         $keyword = $request->keyword;
         $kategori = $request->kategori;
         $tahun = $request->tahun;
         $ketersediaan = $request->ketersediaan;
 
-        // Keyword search: judul, pengarang, dan penerbit
         if ($request->filled('keyword')) {
             $query->where(function ($q) use ($keyword) {
                 $q->where('judul', 'like', "%{$keyword}%")
@@ -96,17 +193,14 @@ class BukuController extends Controller
             });
         }
 
-        // Filter kategori
         if ($request->filled('kategori')) {
             $query->where('kategori', $kategori);
         }
 
-        // Filter tahun
         if ($request->filled('tahun')) {
             $query->where('tahun_terbit', $tahun);
         }
 
-        // Filter ketersediaan
         if ($request->filled('ketersediaan')) {
             if ($ketersediaan == 'tersedia') {
                 $query->where('stok', '>', 0);
@@ -115,10 +209,8 @@ class BukuController extends Controller
             }
         }
 
-        // Ambil hasil pencarian
         $bukus = $query->latest()->get();
 
-        // Statistik berdasarkan hasil pencarian
         $totalBuku = $bukus->count();
         $bukuTersedia = $bukus->where('stok', '>', 0)->count();
         $bukuHabis = $bukus->where('stok', 0)->count();

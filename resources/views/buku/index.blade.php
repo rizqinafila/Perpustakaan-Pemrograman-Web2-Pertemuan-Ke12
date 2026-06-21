@@ -11,11 +11,54 @@
         Daftar Buku
     </h1>
 
-    <a href="{{ route('buku.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-circle"></i>
-        Tambah Buku
-    </a>
+    <div class="d-flex gap-2">
+        <form
+            id="bulk-delete-form"
+            action="{{ route('buku.bulk-delete') }}"
+            method="POST"
+        >
+            @csrf
+
+            <button
+                type="button"
+                id="btn-bulk-delete"
+                class="btn btn-danger"
+            >
+                <i class="bi bi-trash"></i>
+                Hapus Terpilih
+            </button>
+        </form>
+
+        <a href="{{ route('buku.export') }}" class="btn btn-success">
+            <i class="bi bi-download"></i>
+            Export CSV
+        </a>
+
+        <a href="{{ route('buku.create') }}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i>
+            Tambah Buku
+        </a>
+    </div>
 </div>
+
+{{-- Select All Checkbox --}}
+@if ($bukus->count() > 0)
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="form-check">
+                <input
+                    type="checkbox"
+                    id="select-all"
+                    class="form-check-input"
+                >
+
+                <label for="select-all" class="form-check-label">
+                    Pilih Semua Buku
+                </label>
+            </div>
+        </div>
+    </div>
+@endif
 
 {{-- Statistik buku --}}
 <div class="row mb-4">
@@ -309,35 +352,49 @@
 
             <div class="row">
 
-                {{-- Icon dan kategori --}}
-                <div class="col-md-2 text-center">
-                    <i
-                        class="bi bi-book text-primary"
-                        style="font-size: 4rem;"
-                    ></i>
+                {{-- Icon, checkbox, dan kategori --}}
+                <div class="col-md-2">
+                    <div class="d-flex justify-content-center align-items-start gap-2">
 
-                    <div class="mt-2">
-                        <span
-                            class="badge bg-{{
-                                $buku->kategori == 'Programming'
-                                    ? 'primary'
-                                    : (
-                                        $buku->kategori == 'Database'
-                                            ? 'success'
+                        <input
+                            type="checkbox"
+                            name="buku_ids[]"
+                            value="{{ $buku->id }}"
+                            class="form-check-input mt-2"
+                            form="bulk-delete-form"
+                        >
+
+                        <div class="text-center">
+                            <i
+                                class="bi bi-book text-primary"
+                                style="font-size: 4rem;"
+                            ></i>
+
+                            <div class="mt-2">
+                                <span
+                                    class="badge bg-{{
+                                        $buku->kategori == 'Programming'
+                                            ? 'primary'
                                             : (
-                                                $buku->kategori == 'Web Design'
-                                                    ? 'info'
+                                                $buku->kategori == 'Database'
+                                                    ? 'success'
                                                     : (
-                                                        $buku->kategori == 'Networking'
-                                                            ? 'warning'
-                                                            : 'danger'
+                                                        $buku->kategori == 'Web Design'
+                                                            ? 'info'
+                                                            : (
+                                                                $buku->kategori == 'Networking'
+                                                                    ? 'warning'
+                                                                    : 'danger'
+                                                            )
                                                     )
                                             )
-                                    )
-                            }}"
-                        >
-                            {{ $buku->kategori }}
-                        </span>
+                                    }}"
+                                >
+                                    {{ $buku->kategori }}
+                                </span>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
 
@@ -430,6 +487,25 @@
                             Edit
                         </a>
 
+                        {{-- Delete Button dengan SweetAlert --}}
+                        <form
+                            action="{{ route('buku.destroy', $buku->id) }}"
+                            method="POST"
+                            class="d-inline delete-form"
+                        >
+                            @csrf
+                            @method('DELETE')
+
+                            <button
+                                type="button"
+                                class="btn btn-danger btn-sm w-100 btn-delete"
+                                data-judul="{{ $buku->judul }}"
+                            >
+                                <i class="bi bi-trash"></i>
+                                Hapus
+                            </button>
+                        </form>
+
                     </div>
 
                 </div>
@@ -458,4 +534,74 @@
 @endif
 
 @endsection
-```
+
+@push('scripts')
+<script>
+    // SweetAlert confirmation untuk delete satu buku
+    document.querySelectorAll('.btn-delete').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            const form = this.closest('form');
+            const judul = this.getAttribute('data-judul');
+
+            Swal.fire({
+                title: 'Konfirmasi Hapus',
+                text: `Apakah Anda yakin ingin menghapus buku "${judul}"?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+
+    // Select All Checkbox untuk bulk delete
+    document.getElementById('select-all')?.addEventListener('change', function() {
+        document.querySelectorAll('input[name="buku_ids[]"]').forEach(cb => {
+            cb.checked = this.checked;
+        });
+    });
+
+    // SweetAlert confirmation untuk bulk delete
+    document.getElementById('btn-bulk-delete')?.addEventListener('click', function(e) {
+        e.preventDefault();
+
+        const form = document.getElementById('bulk-delete-form');
+        const checkedBoxes = document.querySelectorAll('input[name="buku_ids[]"]:checked');
+        const totalChecked = checkedBoxes.length;
+
+        if (totalChecked === 0) {
+            Swal.fire({
+                title: 'Tidak ada buku dipilih',
+                text: 'Pilih minimal satu buku terlebih dahulu.',
+                icon: 'warning',
+                confirmButtonText: 'Oke'
+            });
+
+            return;
+        }
+
+        Swal.fire({
+            title: 'Konfirmasi Hapus Terpilih',
+            text: `Apakah Anda yakin ingin menghapus ${totalChecked} buku yang dipilih?`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
+    });
+</script>
+@endpush

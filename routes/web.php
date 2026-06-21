@@ -50,9 +50,17 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard
 | BUKU - SEARCH & RESOURCE
 |-------------------------------------------------------------------------- 
 */
-// Route search buku (Tugas 3)
+// Route search buku
 Route::get('/buku/search', [BukuController::class, 'search'])->name('buku.search');
 
+// Route bulk delete buku
+Route::post('/buku/bulk-delete', [BukuController::class, 'bulkDelete'])
+    ->name('buku.bulk-delete');
+
+// Route export CSV buku
+Route::get('/buku/export', [BukuController::class, 'export'])
+    ->name('buku.export');
+    
 // Resource route buku
 Route::resource('buku', BukuController::class);
 
